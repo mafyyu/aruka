@@ -65,8 +65,6 @@ aruka? は、「あれ、この本持ってたっけ？」をすぐ確認でき�
 
 ## 技術スタック・選定理由
 
-<img src="docs/stack-diagram/aruka-stack.png">
-
 ### Next.js
 
 フロントエンドとバックエンドを同一プロジェクトで管理できるため採用しました。<br>
