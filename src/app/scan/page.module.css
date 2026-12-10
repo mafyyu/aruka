@@ -46,27 +46,29 @@
 .container {
   display: flex;
   flex-direction: column;
+  align-items: center;
 }
 
 .input {
   width: 80%;
   max-width: 420px;
-  margin: 10 auto;
-  padding: 16px;
-  aspect-ratio: 9/1;
+  margin: 10px auto;
+  padding: 12px 16px;
+  border: 1px solid #ccc;
   border-radius: 10px;
+  font-size: medium;
 }
 .buttonLink{
   width: 80%;
   max-width: 420px;
-  margin: 10 auto;
+  margin: 10px auto;
 }
 .searchButton {
   width: 80%;
   max-width: 420px;
-  margin: 10 auto;
-  padding: 10px;
-  aspect-ratio: 10/1;
+  margin: 10px auto;
+  padding: 12px;
+  min-height: 44px;
   border-radius: 10px;
   background-color: #878787;
   border: none;
@@ -81,7 +83,7 @@
 }
 .rescan{
   display: flex;
-  margin: 10 auto;
+  margin: 10px auto;
   background: none;
   text-decoration: underline;
   color: #58AB64;
