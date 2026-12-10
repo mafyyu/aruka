@@ -8,7 +8,7 @@
 type FetchState =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "success"; books: Book[]; libraryStatus: LibraryStatus }
+  | { status: "success"; book: Book; libraryStatus: LibraryStatus }
   | { status: "notFound" }
   | { status: "error"; reason: "bookFetch" | "statusFetch" | "network" };
 ```
@@ -31,7 +31,7 @@ ISBN から本情報を取得している状態です。
 
 使えるデータ:
 
-- `books`: 取得した本情報。
+- `book`: 取得した本情報。
 - `libraryStatus`: 未登録、ライブラリ登録済み、購入済みのどれか。
 
 `BookPreview`、`OwnedStatusBadge`、`LibraryActionButton` のように
