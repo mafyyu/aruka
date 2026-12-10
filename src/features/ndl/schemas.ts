@@ -21,7 +21,10 @@ export const NdlResponseSchema = z
   .transform((data) => {
     // 著者名の配列から不要な部分を削除し、名前を連結
     const cleanName = (s: string) =>
-      s.replace(/,\s*\d{4}-(\d{4})?$/, "").trim();
+      s
+        .replace(/,\s*\d{4}-(\d{4})?$/, "")
+        .replace(/,\s*/g, "")
+        .trim();
     // 楽天 API と同様、複数ヒット時も先頭の item のみを採用する
     const item = data.rss.channel.item?.[0];
     if (!item) return null;
