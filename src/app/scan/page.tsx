@@ -12,23 +12,24 @@ import BookPreview from "@/components/BookPreview";
 import Divider from "@/components/Divider";
 import OwnedStatusBadge from "@/components/OwnedStatusBadge";
 import LibraryActionButton from "@/components/LibraryActionButton";
+import bookResultLayout from "@/components/bookResultLayout.module.css";
 import styles from "./page.module.css";
-import z from "zod";
-import { BookSchema } from "@/lib/schema/book";
+import { BookSchema, type Book } from "@/lib/schema/book";
 import { addBook } from "@/lib/addBook";
 import { addUserBook } from "@/lib/addUserBook";
 import { updateOwnStatus } from "@/lib/updateOwnStatus";
 import { toast } from "react-hot-toast";
 import { LoadingLottie } from "@/components/LoadingLottie";
 
-type Book = z.infer<typeof BookSchema>;
 type LibraryStatus = "not_in_library" | "in_library" | "owned";
 type FetchState =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "success"; books: Book[]; libraryStatus: LibraryStatus }
+  | { status: "success"; book: Book; libraryStatus: LibraryStatus }
   | { status: "notFound" }
   | { status: "error"; reason: "bookFetch" | "statusFetch" | "network" };
+
+type IScanControls = { stop: () => void };
 
 export default function Scan() {
   const router = useRouter();
@@ -38,12 +39,17 @@ export default function Scan() {
   const [isbn, setIsbn] = useState<string>("");
   const [isScanning, setIsScanning] = useState(true);
   const [cameraReady, setCameraReady] = useState(false);
-  const [result, setResult] = useState<Book[] | null>(null);
+  const [result, setResult] = useState<Book | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [status, setStatus] = useState<LibraryStatus>("not_in_library");
   const [fetchState, setFetchState] = useState<FetchState>({
     status: "idle",
   });
+
+  const fetchInFlightRef = useRef(false);
+  const decodeHandledRef = useRef(false);
+  const scanControlsRef = useRef<IScanControls | null>(null);
+
   // エラーからtoastを出して元の画面に戻す共通関数
   const handleScanError = (message: string) => {
     toast.error(message, { duration: 5000 });
@@ -53,6 +59,8 @@ export default function Scan() {
 
   // 情報の取得
   const fetchBook = useCallback(async (isbn: string) => {
+    if (fetchInFlightRef.current) return;
+    fetchInFlightRef.current = true;
     setFetchState({ status: "loading" });
     try {
       const res = await fetch("/api/books", {
@@ -68,42 +76,45 @@ export default function Scan() {
       }
 
       const data = await res.json();
-      if (!Array.isArray(data)) {
-        setFetchState({ status: "error", reason: "bookFetch" });
-        handleScanError("本の情報を取得できませんでした。");
-        return;
-      }
-
-      setResult(data);
-
-      if (data.length === 0) {
+      if (data === null) {
+        setResult(null);
         setFetchState({ status: "notFound" });
         handleScanError("該当する書籍が見つかりませんでした。");
         return;
       }
 
-      if (data && data.length > 0) {
-        const userBooksRes = await fetch(
-          `/api/user-books/status?isbn=${data[0].isbn}`,
-        );
-        if (!userBooksRes.ok) {
-          setFetchState({ status: "error", reason: "statusFetch" });
-          handleScanError("ライブラリ状態を取得できませんでした。");
-          return;
-        }
-
-        const resData = await userBooksRes.json();
-        setStatus(resData.status);
-        setFetchState({
-          status: "success",
-          books: data,
-          libraryStatus: resData.status,
-        });
+      const parsedBook = BookSchema.safeParse(data);
+      if (!parsedBook.success) {
+        setFetchState({ status: "error", reason: "bookFetch" });
+        handleScanError("本の情報を取得できませんでした。");
+        return;
       }
+
+      const book = parsedBook.data;
+      setResult(book);
+
+      const userBooksRes = await fetch(
+        `/api/user-books/status?isbn=${book.isbn}`,
+      );
+      if (!userBooksRes.ok) {
+        setFetchState({ status: "error", reason: "statusFetch" });
+        handleScanError("ライブラリ状態を取得できませんでした。");
+        return;
+      }
+
+      const resData = await userBooksRes.json();
+      setStatus(resData.status);
+      setFetchState({
+        status: "success",
+        book,
+        libraryStatus: resData.status,
+      });
     } catch (error) {
       console.log("fetchbook error", error);
       setFetchState({ status: "error", reason: "network" });
       handleScanError("通信に失敗しました。");
+    } finally {
+      fetchInFlightRef.current = false;
     }
   }, []);
 
@@ -111,8 +122,9 @@ export default function Scan() {
 
   // カメラ操作
   useEffect(() => {
-    if (!videoRef.current) return;
+    if (!isScanning || !videoRef.current) return;
     mountedRef.current = true;
+    decodeHandledRef.current = false;
     let stream: MediaStream | null = null;
 
     const constraints: MediaStreamConstraints = {
@@ -136,6 +148,7 @@ export default function Scan() {
       constraints,
       videoRef.current,
       (result, error, controls) => {
+        scanControlsRef.current = controls;
         if (!stream && videoRef.current?.srcObject instanceof MediaStream) {
           stream = videoRef.current.srcObject;
         }
@@ -146,8 +159,11 @@ export default function Scan() {
         if (result) {
           const text = result.getText();
           if (text.startsWith("978") || text.startsWith("979")) {
-            setIsbn(text);
+            if (decodeHandledRef.current) return;
+            decodeHandledRef.current = true;
             controls.stop();
+            scanControlsRef.current = null;
+            setIsbn(text);
             setIsScanning(false);
             fetchBook(text);
           } else return;
@@ -159,6 +175,8 @@ export default function Scan() {
     );
     return () => {
       mountedRef.current = false;
+      scanControlsRef.current?.stop();
+      scanControlsRef.current = null;
     };
   }, [isScanning, fetchBook]);
 
@@ -170,8 +188,8 @@ export default function Scan() {
       return;
     }
     try {
-      await addBook(result[0]);
-      await addUserBook(result[0], isOwned);
+      await addBook(result);
+      await addUserBook(result, isOwned);
       toast.success("ライブラリに追加しました。");
       router.push("/library");
     } catch {
@@ -187,7 +205,7 @@ export default function Scan() {
       return;
     }
     try {
-      await updateOwnStatus(result[0], true);
+      await updateOwnStatus(result, true);
       toast.success("購入済みに変更しました。");
       router.push("/library");
     } catch (error) {
@@ -251,7 +269,7 @@ export default function Scan() {
         )}
         {fetchState.status === "loading" && <LoadingLottie />}
         {!isScanning && result && fetchState.status === "success" && (
-          <div className={styles.mainContainer}>
+          <div className={bookResultLayout.mainContainer}>
             <Divider text="スキャン結果"></Divider>
             <BookPreview book={result}></BookPreview>
             <OwnedStatusBadge status={status}></OwnedStatusBadge>
@@ -274,11 +292,6 @@ export default function Scan() {
             >
               もう一度スキャン
             </button>
-            <div className={styles.credit}>
-              <a href="https://developers.rakuten.com/" target="_blank">
-                Supported by Rakuten Developers
-              </a>
-            </div>
           </div>
         )}
       </main>

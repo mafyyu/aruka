@@ -1,5 +1,7 @@
 import BookDetail from "@/components/BookDetail";
 import CloseHeader from "@/components/CloseHeader";
+import Divider from "@/components/Divider";
+import bookResultLayout from "@/components/bookResultLayout.module.css";
 import styles from "./page.module.css";
 import type { UserBook } from "@/lib/schema/book";
 import { cookies } from "next/headers";
@@ -41,7 +43,13 @@ export default async function BookDetails({
       </header>
       <main className={styles.main}>
         <p>{errorMessage}</p>
-        {userData && <BookDetail userBook={userData}></BookDetail>}
+        {userData && (
+          <div className={bookResultLayout.mainContainer}>
+            {/* スキャン結果の Divider 見出しと同じ行の高さを確保（ラベルは非表示） */}
+            <Divider text={"\u00a0"} />
+            <BookDetail userBook={userData} />
+          </div>
+        )}
       </main>
     </div>
   );
