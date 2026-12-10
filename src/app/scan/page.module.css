@@ -98,8 +98,3 @@
   flex-direction: column;
   gap: 16px;
 }
-
-.credit {
-  display: flex;
-  justify-content: flex-end;
-}
