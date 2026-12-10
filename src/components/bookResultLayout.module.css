@@ -1,0 +1,13 @@
+.mainContainer {
+  width: 100%;
+  max-width: 80%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* 区切り線は横いっぱい。書誌ブロック内は components 側で中央揃え */
+.mainContainer > * {
+  align-self: stretch;
+}

@@ -12,6 +12,7 @@ import BookPreview from "@/components/BookPreview";
 import Divider from "@/components/Divider";
 import OwnedStatusBadge from "@/components/OwnedStatusBadge";
 import LibraryActionButton from "@/components/LibraryActionButton";
+import bookResultLayout from "@/components/bookResultLayout.module.css";
 import styles from "./page.module.css";
 import { BookSchema, type Book } from "@/lib/schema/book";
 import { addBook } from "@/lib/addBook";
@@ -268,7 +269,7 @@ export default function Scan() {
         )}
         {fetchState.status === "loading" && <LoadingLottie />}
         {!isScanning && result && fetchState.status === "success" && (
-          <div className={styles.mainContainer}>
+          <div className={bookResultLayout.mainContainer}>
             <Divider text="スキャン結果"></Divider>
             <BookPreview book={result}></BookPreview>
             <OwnedStatusBadge status={status}></OwnedStatusBadge>
