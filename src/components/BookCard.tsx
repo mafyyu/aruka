@@ -8,7 +8,8 @@ const styles = {
   },
   cover: {
     width: "100%",
-    filter: "drop-shadow(0 6px 8px rgba(0,0,0,0.50))",
+    // filter: drop-shadow は iOS Safari で絞り込み切り替え時に残像が残るため box-shadow を使う
+    boxShadow: "0 6px 8px rgba(0,0,0,0.35)",
   },
   ownedBadge: {
     display: "flex",
