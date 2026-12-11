@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { fetchCoverImageUrlByIsbn } from "@/features/google-books/client";
-import { fetchNdlBook } from "@/features/ndl/parser";
-import { bodySchema, BookSchema } from "@/lib/schema/book";
+import {
+  findBookInDb,
+  getBookByIsbn,
+  insertBookToDb,
+} from "@/lib/books/bookDb";
+import { bodySchema } from "@/lib/schema/book";
+import { createSupabaseClient } from "@/lib/supabase";
 
 export async function POST(request: NextRequest) {
   let body;
+
+  const { supabase, userId } = await createSupabaseClient();
+  if (!userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   try {
     body = await request.json();
@@ -20,38 +29,23 @@ export async function POST(request: NextRequest) {
   const { isbn } = parsedBody.data;
 
   try {
-    const [ndlBook, coverUrl] = await Promise.all([
-      fetchNdlBook(isbn),
-      fetchCoverImageUrlByIsbn(isbn),
-    ]);
-    if (!ndlBook) {
+    const existing = await findBookInDb(supabase, isbn);
+    if (existing) {
+      return NextResponse.json(existing, { status: 200 });
+    }
+
+    const book = await getBookByIsbn(isbn);
+    if (!book) {
       return NextResponse.json(null, { status: 200 });
     }
 
-    const book = {
-      title: ndlBook.title,
-      titleKana: ndlBook.titleKana ?? "",
-      author: ndlBook.author,
-      publisherName: ndlBook.publisherName,
-      isbn: ndlBook.isbn,
-      image: coverUrl,
-      caption: "",
-    };
+    await insertBookToDb(supabase, book);
 
-    const parsedResponse = BookSchema.safeParse(book);
-    if (!parsedResponse.success) {
-      console.error("Failed to validate NDL book response");
-      return NextResponse.json(
-        { error: "Invalid book API response" },
-        { status: 502 },
-      );
-    }
-
-    return NextResponse.json(parsedResponse.data, { status: 200 });
+    return NextResponse.json(book, { status: 200 });
   } catch (error) {
     console.error(error);
     return NextResponse.json(
-      { error: "Unexpected error while fetching NDL API" },
+      { error: "Unexpected error while resolving book" },
       { status: 502 },
     );
   }

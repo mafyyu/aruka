@@ -15,7 +15,6 @@ import LibraryActionButton from "@/components/LibraryActionButton";
 import bookResultLayout from "@/components/bookResultLayout.module.css";
 import styles from "./page.module.css";
 import { BookSchema, type Book } from "@/lib/schema/book";
-import { addBook } from "@/lib/addBook";
 import { addUserBook } from "@/lib/addUserBook";
 import { updateOwnStatus } from "@/lib/updateOwnStatus";
 import { toast } from "react-hot-toast";
@@ -188,7 +187,6 @@ export default function Scan() {
       return;
     }
     try {
-      await addBook(result);
       await addUserBook(result, isOwned);
       toast.success("ライブラリに追加しました。");
       router.push("/library");
