@@ -29,7 +29,7 @@ export async function fetchNdlBook(isbn: string) {
   const raw = parser.parse(xml);
   const parsed = NdlResponseSchema.safeParse(raw);
   if (!parsed.success) {
-    console.error("Failed to parse NDL API response", parsed.error.flatten());
+    console.error("Failed to parse NDL API response", parsed.error.issues);
     throw new Error("Invalid NDL API response");
   }
   const book = parsed.data;
