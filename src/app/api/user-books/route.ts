@@ -92,6 +92,12 @@ export async function POST(request: NextRequest) {
     is_owned: parsedBody.data.isOwned,
   });
   if (error) {
+    if (error.code === "23505") {
+      return NextResponse.json(
+        { error: "Already in library" },
+        { status: 409 },
+      );
+    }
     return NextResponse.json(
       { error: "Failed to register book" },
       { status: 500 },
