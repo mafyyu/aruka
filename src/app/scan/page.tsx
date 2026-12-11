@@ -15,7 +15,7 @@ import LibraryActionButton from "@/components/LibraryActionButton";
 import bookResultLayout from "@/components/bookResultLayout.module.css";
 import styles from "./page.module.css";
 import { BookSchema, type Book } from "@/lib/schema/book";
-import { addUserBook } from "@/lib/addUserBook";
+import { addUserBook, AddUserBookError } from "@/lib/addUserBook";
 import { updateOwnStatus } from "@/lib/updateOwnStatus";
 import { toast } from "react-hot-toast";
 import { LoadingLottie } from "@/components/LoadingLottie";
@@ -48,6 +48,8 @@ export default function Scan() {
   const fetchInFlightRef = useRef(false);
   const decodeHandledRef = useRef(false);
   const scanControlsRef = useRef<IScanControls | null>(null);
+  // 追加・更新の二重実行を防ぐロック(stateと違い代入した瞬間に反映される)
+  const savingRef = useRef(false);
 
   // エラーからtoastを出して元の画面に戻す共通関数
   const handleScanError = (message: string) => {
@@ -91,6 +93,9 @@ export default function Scan() {
 
       const book = parsedBook.data;
       setResult(book);
+      // 新しい本を読み取ったら追加・更新のロックを解除する
+      savingRef.current = false;
+      setIsSaving(false);
 
       const userBooksRes = await fetch(
         `/api/user-books/status?isbn=${book.isbn}`,
@@ -179,29 +184,39 @@ export default function Scan() {
     };
   }, [isScanning, fetchBook]);
 
+  // 失敗時のみロックを解除する
+  const releaseLock = () => {
+    savingRef.current = false;
+    setIsSaving(false);
+  };
+
   // dbに追加する処理
   const handleAdd = async (isOwned: boolean) => {
+    if (!result || savingRef.current) return;
+    savingRef.current = true;
     setIsSaving(true);
-    if (!result) {
-      setIsSaving(false);
-      return;
-    }
+
     try {
       await addUserBook(result, isOwned);
       toast.success("ライブラリに追加しました。");
       router.push("/library");
-    } catch {
-      toast.error("ライブラリへの追加に失敗しました。");
-    } finally {
-      setIsSaving(false);
+    } catch (error) {
+      if (error instanceof AddUserBookError && error.status === 409) {
+        toast.error("この本はすでにライブラリにあります。");
+        await refreshStatus(result.isbn);
+      } else {
+        toast.error("ライブラリへの追加に失敗しました。");
+      }
+      releaseLock();
     }
   };
 
   // 購入済みに変更する
   const handleUpdate = async () => {
-    if (!result) {
-      return;
-    }
+    if (!result || savingRef.current) return;
+    savingRef.current = true;
+    setIsSaving(true);
+
     try {
       await updateOwnStatus(result, true);
       toast.success("購入済みに変更しました。");
@@ -209,6 +224,19 @@ export default function Scan() {
     } catch (error) {
       console.error("Failed to update book status:", error);
       toast.error("ステータスの変更に失敗しました。");
+      releaseLock();
+    }
+  };
+
+  // ライブラリ状態を取り直す(別タブ・別端末で追加済みだった場合に表示を合わせる)
+  const refreshStatus = async (isbn: string) => {
+    try {
+      const res = await fetch(`/api/user-books/status?isbn=${isbn}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setStatus(data.status);
+    } catch {
+      // 取り直しに失敗しても表示が古いだけなので無視する
     }
   };
 

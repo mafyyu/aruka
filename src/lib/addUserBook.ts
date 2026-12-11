@@ -3,6 +3,17 @@ import { BookSchema } from "./schema/book";
 
 type Book = z.infer<typeof BookSchema>;
 
+// ステータスコードを呼び出し側で判定できるようにするエラー
+export class AddUserBookError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+    this.name = "AddUserBookError";
+  }
+}
+
 export async function addUserBook(book: Book, isOwned: boolean) {
   const res = await fetch("/api/user-books", {
     method: "POST",
@@ -16,8 +27,8 @@ export async function addUserBook(book: Book, isOwned: boolean) {
   });
 
   if (!res.ok) {
-    const error = await res.json();
-    throw new Error(error.error ?? "Failed to add book");
+    const error = await res.json().catch(() => ({}));
+    throw new AddUserBookError(error.error ?? "Failed to add book", res.status);
   }
 
   return res.json();
