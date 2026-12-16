@@ -9,6 +9,7 @@ export const NdlResponseSchema = z
           .array(
             z.object({
               "dc:title": z.string(),
+              "dcndl:volume": z.string().optional(),
               "dcndl:titleTranscription": z.string().optional(),
               "dc:creator": z.array(z.string()).optional(),
               "dc:publisher": z.array(z.string()).optional(),
@@ -29,7 +30,7 @@ export const NdlResponseSchema = z
     const item = data.rss.channel.item?.[0];
     if (!item) return null;
     return {
-      title: item["dc:title"],
+      title: [item["dc:title"], item["dcndl:volume"]].filter(Boolean).join(" "),
       titleKana: item["dcndl:titleTranscription"]?.replace(/\s+/g, ""),
       author: (item["dc:creator"] ?? []).map(cleanName).join(", "),
       publisherName: item["dc:publisher"]?.[0] ?? "",
