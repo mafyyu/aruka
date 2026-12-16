@@ -64,11 +64,15 @@ export default function Scan() {
     fetchInFlightRef.current = true;
     setFetchState({ status: "loading" });
     try {
-      const res = await fetch("/api/books", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isbn }),
-      });
+      // ステータス取得に必要なのはISBNだけなので、書誌の取得と並列に投げる
+      const [res, userBooksRes] = await Promise.all([
+        fetch("/api/books", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isbn }),
+        }),
+        fetch(`/api/user-books/status?isbn=${isbn}`),
+      ]);
 
       if (!res.ok) {
         setFetchState({ status: "error", reason: "bookFetch" });
@@ -97,9 +101,6 @@ export default function Scan() {
       savingRef.current = false;
       setIsSaving(false);
 
-      const userBooksRes = await fetch(
-        `/api/user-books/status?isbn=${book.isbn}`,
-      );
       if (!userBooksRes.ok) {
         setFetchState({ status: "error", reason: "statusFetch" });
         handleScanError("ライブラリ状態を取得できませんでした。");
